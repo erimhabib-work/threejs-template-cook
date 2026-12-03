@@ -10,8 +10,11 @@
 //   --shots S01,S03     only these shots (default: all)
 //   --url URL           default http://localhost:5173/
 //   --webgpu            launch Chrome with WebGPU flags instead of software WebGL
+//   --warmup N          render N frames before each still (default 0) so temporal effects
+//                       (TAA, eye adaptation, accumulation) settle; a shot's own warmup wins
 //   --frames A-B --fps F --out DIR [--size 1920x1080]   render a frame range of the scene's own timeline
-//                       (no shot preset) as DIR/00000.png ...; existing frames are skipped
+//                       (no shot preset) as DIR/00000.png ...; existing frames are skipped;
+//                       --warmup applies to the first frame rendered, later frames follow on
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -25,6 +28,9 @@ const flag = (name) => args.includes(`--${name}`);
 const die = (msg) => { console.error(`cook-stills: ${msg}`); process.exit(1); };
 
 const url = opt('url') ?? 'http://localhost:5173/';
+const warmupArg = Number(opt('warmup') ?? 0);
+const fps = Number(opt('fps') ?? 30);
+if (!(warmupArg >= 0) || !(fps > 0)) die('--warmup must be 0 or more and --fps above 0');
 const framesArg = opt('frames');
 const round = opt('round');
 if (!framesArg && !/^\d+$/.test(round ?? '')) die('give --round N (or --frames A-B --fps F --out DIR)');
@@ -63,10 +69,10 @@ const software = /swiftshader|llvmpipe|software|lavapipe/i.test(gpu);
 const timing = software ? 'software renderer, not the target speed' : 'measured on this GPU';
 console.log(`renderer: ${gpu}${software ? ' (software: frame times are not measured)' : ''}`);
 
-async function shoot({ shot = null, t, width, height }, file) {
+async function shoot({ shot = null, t, width, height, warmup = 0 }, file) {
   await page.setViewportSize({ width, height });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await page.evaluate((o) => window.cook.renderAt(o), { shot, t, width, height });
+  await page.evaluate((o) => window.cook.renderAt(o), { shot, t, width, height, warmup, fps });
   await page.locator('canvas').first().screenshot({ path: file });
 }
 
@@ -75,17 +81,18 @@ const fmt = (v) => (v >= 0 ? '+' : '') + Number(v).toFixed(3);
 
 if (framesArg) {
   const m = /^(\d+)-(\d+)$/.exec(framesArg);
-  const fps = Number(opt('fps') ?? 30);
   const out = opt('out');
-  if (!m || !out || !(fps > 0)) die('--frames A-B needs --fps F and --out DIR');
+  if (!m || !out) die('--frames A-B needs --out DIR (and --fps F, default 30)');
   const [width, height] = (opt('size') ?? '1920x1080').split('x').map(Number);
   mkdirSync(out, { recursive: true });
   const t0 = Date.now();
   let done = 0;
+  let warm = false;
   for (let f = Number(m[1]); f <= Number(m[2]); f++) {
     const file = join(out, `${pad(f, 5)}.png`);
-    if (existsSync(file)) continue;
-    await shoot({ t: f / fps, width, height }, file);
+    if (existsSync(file)) { warm = false; continue; }
+    await shoot({ t: f / fps, width, height, warmup: warm ? 0 : warmupArg }, file);
+    warm = true;
     done++;
   }
   console.log(`${done} frame(s) to ${out}, ${done ? ((Date.now() - t0) / 1000 / done).toFixed(2) : 0} s per frame (${timing})`);
@@ -102,7 +109,7 @@ if (framesArg) {
     const [width, height] = shot.size ?? [1920, 1080];
     const file = join(stillsDir, `${id}.png`);
     const t0 = Date.now();
-    await shoot({ shot: id, width, height }, file);
+    await shoot({ shot: id, width, height, warmup: shot.warmup ?? warmupArg }, file);
     console.log(`${file}  ${width}x${height}  ${((Date.now() - t0) / 1000).toFixed(2)} s`);
     const ref = ['png', 'jpg', 'jpeg', 'webp'].map((e) => join('cook', 'refs', `${shot.ref}.${e}`)).find(existsSync);
     if (ref) pairs.push({ id, ref, file, aspect: `${width}:${height}` });

@@ -39,6 +39,8 @@ Write the answers into `cook/BRIEF.md` with cook's own fields.
 
 Cook's step 6 says to build a harness before round 1. In this template it exists. Round 1 only fills `src/shots.js`.
 
+It is the starting point, not the limit. When the project needs more (several canvases, a page where the canvas is one part, WebXR, a second renderer), extend `src/cook-harness.js` and `scripts/cook-stills.mjs`. Do not write a second harness next to them.
+
 The scene keeps three rules (the starter scene in `src/main.js` shows them):
 
 1. All motion is a function of a time value `t` in seconds, never of the wall clock.
@@ -53,6 +55,7 @@ Offline quality (sub-frame accumulation for motion blur, soft shadows, depth of 
 | `npm run cook:stills -- --round N` | `cook/stills/rNN/S01.png` per shot; with references in `cook/refs/`, also `cook/compare/rNN/all.jpg` (reference left, render right) and `cook/compare/rNN/measure.txt` |
 | `npm run cook:stills -- --round N --shots S02,S05` | Only those shots |
 | `npm run cook:stills -- --frames 0-1799 --fps 30 --out cook/frames --size 1920x1080` | Video frames of the scene's own timeline; existing frames are skipped, so a stopped render resumes. Prints seconds per frame |
+| add `--warmup N` | Render N frames at the times before `t` (spaced 1/`--fps`, default 30) before capturing. Use it when the image depends on earlier frames: TAA, eye adaptation, accumulation, simulations. A shot's own `warmup` in `src/shots.js` wins. In frame mode it applies to the first frame of each run of new frames |
 | add `--webgpu` | Chrome with WebGPU flags (needs a real GPU) |
 
 `measure.txt` starts with cook's colour check for each shot (saturation and median luma delta, frame and worst tile; negative saturation means greyer than the reference), followed by the full per-region numbers from `threejs-visual-validation/scripts/measure.py`. These count as measured in the ledger.

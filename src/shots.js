@@ -7,6 +7,7 @@
 //   fov       vertical field of view in degrees
 //   t         scene time in seconds (time of day, animation phase)
 //   size      render size [width, height]; match the reference's aspect ratio
+//   warmup    optional; frames rendered before t so temporal effects settle (overrides --warmup)
 //
 // The starter shot below frames the starter scene. Replace it with one entry per reference.
 export const SHOTS = {

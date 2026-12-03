@@ -28,7 +28,10 @@ export function registerCook({ renderer, camera, shots, renderFrame }) {
     shots,
     // Draws one frame. shot: a key of shots, or null to keep the scene's own camera
     // (film timelines). t: seconds; defaults to the shot's t.
-    async renderAt({ shot = null, t, width, height } = {}) {
+    // warmup: frames rendered first, at the times just before t (spaced 1/fps, not below 0), so
+    // effects that build up over frames (TAA, eye adaptation, accumulation, simulations) have
+    // the history they would have in playback. 0 draws t cold.
+    async renderAt({ shot = null, t, width, height, warmup = 0, fps = 30 } = {}) {
       this.frozen = true;
       const preset = shot ? shots[shot] : null;
       if (shot && !preset) throw new Error(`unknown shot ${shot}`);
@@ -40,7 +43,9 @@ export function registerCook({ renderer, camera, shots, renderFrame }) {
       camera.aspect = w / h;
       if (preset) applyShot(camera, preset);
       camera.updateProjectionMatrix();
-      await renderFrame(t ?? preset?.t ?? 0);
+      const T = t ?? preset?.t ?? 0;
+      for (let i = warmup; i >= 1; i--) await renderFrame(Math.max(0, T - i / fps));
+      await renderFrame(T);
       // Let the compositor present the frame before the screenshot.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     },
