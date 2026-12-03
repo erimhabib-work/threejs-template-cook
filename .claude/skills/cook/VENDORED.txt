@@ -1,0 +1,3 @@
+cook commit: b23cac6fd9439dfddcab61b14808e7bf72549b46
+source: https://github.com/Leonxlnx/cook
+Vendored unchanged. Template-specific wiring lives in docs/cook.md, not in these files.

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+
+# cook: regenerable renders and copies (run state BRIEF/SHOTS/ROUNDS stays tracked)
+cook/refs/
+cook/stills/
+cook/compare/
+cook/frames/
+cook-archive/*/refs/
+cook-archive/*/stills/
+cook-archive/*/compare/
+cook-archive/*/frames/
