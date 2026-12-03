@@ -52,6 +52,17 @@ try {
   die('the scene never called registerCook() (src/cook-harness.js); see docs/cook.md');
 }
 
+// Software WebGL (cloud, no GPU) renders correct images at the wrong speed: label timings accordingly.
+const gpu = await page.evaluate(() => {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return 'none';
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+});
+const software = /swiftshader|llvmpipe|software|lavapipe/i.test(gpu);
+const timing = software ? 'software renderer, not the target speed' : 'measured on this GPU';
+console.log(`renderer: ${gpu}${software ? ' (software: frame times are not measured)' : ''}`);
+
 async function shoot({ shot = null, t, width, height }, file) {
   await page.setViewportSize({ width, height });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -77,7 +88,7 @@ if (framesArg) {
     await shoot({ t: f / fps, width, height }, file);
     done++;
   }
-  console.log(`${done} frame(s) to ${out}, ${done ? ((Date.now() - t0) / 1000 / done).toFixed(2) : 0} s per frame (measured)`);
+  console.log(`${done} frame(s) to ${out}, ${done ? ((Date.now() - t0) / 1000 / done).toFixed(2) : 0} s per frame (${timing})`);
 } else {
   const rr = `r${pad(round, 2)}`;
   const stillsDir = join('cook', 'stills', rr);

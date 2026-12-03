@@ -75,6 +75,8 @@ Offline quality (sub-frame accumulation for motion blur, soft shadows, depth of 
 
 ## Environment limits to state honestly
 
+`cook:stills` prints the renderer it ran on. On a local machine with a GPU, its timings are measured and WebGPU works with `--webgpu`; the limits below apply only when it reports a software renderer.
+
 - The cloud machine has no GPU. Stills render in software WebGL: correct images, wrong speed. Frame time and the feel of motion are "not measured" there; seconds per frame for offline renders are measured, but on software.
 - WebGPU does not run in the cloud sandbox. A WebGPU piece is checked on the user's machine.
 - A long unattended run needs the Auto permission mode (see `README.md`); otherwise it stops at the first command outside `.claude/settings.json`.
